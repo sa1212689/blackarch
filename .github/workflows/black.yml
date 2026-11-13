@@ -34,10 +34,13 @@ jobs:
             blackarchlinux/blackarch \
             tail -f /dev/null
 
-          # نصب پیش‌نیازها و ابزارهای رایج
-          docker exec cynet-ubuntu pacman -Syu --noconfirm
+          # به‌روزرسانی مخازن و سیستم بدون درخواست تأیید
+          docker exec cynet-ubuntu pacman -Syy --noconfirm
 
-          docker exec cynet-ubuntu pacman -S --noconfirm \
+          docker exec cynet-ubuntu pacman -Syu --noconfirm --needed
+
+          # نصب ابزارهای ضروری
+          docker exec cynet-ubuntu pacman -S --noconfirm --needed \
             sudo \
             curl \
             wget \
@@ -68,6 +71,10 @@ jobs:
             rsync \
             socat \
             zsh
+
+          echo "=========================================================="
+          echo "  BLACKARCH INSTALLATION COMPLETED!"
+          echo "=========================================================="
 
       - name: 🌐 Launch Interactive Web Terminal & Public Link
         run: |
