@@ -1,0 +1,113 @@
+name: 🖥️ CYNET Cloud BlackArch Linux
+
+on:
+  workflow_dispatch:
+
+jobs:
+  launch-ubuntu:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+
+    steps:
+      - name: 📦 Setup BlackArch Linux Engine & Web Terminal (TTYD)
+        run: |
+          echo "=========================================================="
+          echo "  🖥️ INSTALLING BLACKARCH LINUX & SERVER SUITE..."
+          echo "=========================================================="
+
+          sudo apt-get update -y -q
+
+          # نصب cloudflared
+          wget -q https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 -O /usr/local/bin/cloudflared
+          sudo chmod +x /usr/local/bin/cloudflared
+
+          # نصب ttyd
+          sudo wget -q https://github.com/tsl0922/ttyd/releases/download/1.7.7/ttyd.x86_64 -O /usr/local/bin/ttyd
+          sudo chmod +x /usr/local/bin/ttyd
+
+          # اجرای BlackArch Linux
+          docker run -d \
+            --name cynet-ubuntu \
+            --network host \
+            --hostname BLACKARCH \
+            --cap-add SYS_ADMIN \
+            blackarchlinux/blackarch \
+            tail -f /dev/null
+
+          # نصب پیش‌نیازها و ابزارهای رایج
+          docker exec cynet-ubuntu pacman -Syu --noconfirm
+
+          docker exec cynet-ubuntu pacman -S --noconfirm \
+            sudo \
+            curl \
+            wget \
+            git \
+            nano \
+            vim \
+            unzip \
+            zip \
+            tar \
+            gzip \
+            ca-certificates \
+            gnupg \
+            net-tools \
+            iproute2 \
+            iputils \
+            bind \
+            openssh \
+            python \
+            python-pip \
+            python-virtualenv \
+            base-devel \
+            gcc \
+            make \
+            tmux \
+            screen \
+            htop \
+            jq \
+            rsync \
+            socat \
+            zsh
+
+      - name: 🌐 Launch Interactive Web Terminal & Public Link
+        run: |
+          echo "=========================================================="
+          echo "  🎉 LAUNCHING INTERACTIVE BLACKARCH WEB TERMINAL..."
+          echo "=========================================================="
+
+          # اجرای وب ترمینال با تم مشکی
+          ttyd \
+            -W \
+            -p 7681 \
+            -t fontSize=16 \
+            -t theme='{"background":"#000000","foreground":"#ffffff","cursor":"#ffffff","selection":"#333333"}' \
+            docker exec -it cynet-ubuntu /bin/bash \
+            > /dev/null 2>&1 &
+
+          sleep 3
+
+          # ایجاد Cloudflare Tunnel
+          cloudflared tunnel --url http://localhost:7681 > tunnel.log 2>&1 &
+
+          sleep 5
+
+          for i in {1..20}; do
+
+            URL=$(grep -o 'https://[a-zA-Z0-9-]*\.trycloudflare\.com' tunnel.log | head -n 1)
+
+            if [ -n "$URL" ]; then
+              echo ""
+              echo "=========================================================="
+              echo "  🔥 YOUR BLACKARCH LINUX IS LIVE & READY!"
+              echo "  👉 CLICK TO OPEN IN BROWSER: $URL"
+              echo "  --------------------------------------------------------"
+              echo "  🖥️ BlackArch Linux | Black Terminal | Keyboard Active"
+              echo "=========================================================="
+              echo ""
+              break
+            fi
+
+            sleep 2
+          done
+
+          tail -f tunnel.log
