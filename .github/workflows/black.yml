@@ -1,46 +1,38 @@
-name: 🖥️ CYNET Cloud BlackArch Linux
+
+name: 🖥️ CYNET BlackArch Linux
 
 on:
   workflow_dispatch:
 
 jobs:
-  launch-ubuntu:
+  launch-blackarch:
     runs-on: ubuntu-latest
     timeout-minutes: 360
 
     steps:
-      - name: 📦 Setup BlackArch Linux Engine & Web Terminal (TTYD)
+      - name: 📦 Setup BlackArch Linux Engine
         run: |
           echo "=========================================================="
-          echo "  🖥️ INSTALLING BLACKARCH LINUX & SERVER SUITE..."
+          echo "  🖥️ INSTALLING BLACKARCH LINUX..."
           echo "=========================================================="
 
-          sudo apt-get update -y -q
+          docker pull blackarchlinux/blackarch:latest
 
-          # نصب cloudflared
-          wget -q https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 -O /usr/local/bin/cloudflared
-          sudo chmod +x /usr/local/bin/cloudflared
-
-          # نصب ttyd
-          sudo wget -q https://github.com/tsl0922/ttyd/releases/download/1.7.7/ttyd.x86_64 -O /usr/local/bin/ttyd
-          sudo chmod +x /usr/local/bin/ttyd
-
-          # اجرای BlackArch Linux
           docker run -d \
-            --name cynet-ubuntu \
+            --name cynet-blackarch \
+            --hostname cynet-server \
             --network host \
-            --hostname BLACKARCH \
-            --cap-add SYS_ADMIN \
-            blackarchlinux/blackarch \
+            blackarchlinux/blackarch:latest \
             tail -f /dev/null
 
-          # به‌روزرسانی مخازن و سیستم بدون درخواست تأیید
-          docker exec cynet-ubuntu pacman -Syy --noconfirm
+          echo "Updating BlackArch packages..."
 
-          docker exec cynet-ubuntu pacman -Syu --noconfirm --needed
+          docker exec cynet-blackarch pacman -Syu --noconfirm
 
-          # نصب ابزارهای ضروری
-          docker exec cynet-ubuntu pacman -S --noconfirm --needed \
+          echo "Installing Linux utilities..."
+
+          docker exec cynet-blackarch pacman -S --noconfirm --needed \
+            base-devel \
             sudo \
             curl \
             wget \
@@ -60,10 +52,6 @@ jobs:
             openssh \
             python \
             python-pip \
-            python-virtualenv \
-            base-devel \
-            gcc \
-            make \
             tmux \
             screen \
             htop \
@@ -72,49 +60,20 @@ jobs:
             socat \
             zsh
 
+          docker exec cynet-blackarch bash -c \
+            'echo "export PS1=\"root@cynet-server [192.0.2.10]:\\w# \"" >> /root/.bashrc'
+
           echo "=========================================================="
-          echo "  BLACKARCH INSTALLATION COMPLETED!"
+          echo "  BLACKARCH LINUX IS READY!"
           echo "=========================================================="
 
-      - name: 🌐 Launch Interactive Web Terminal & Public Link
+      - name: 🌐 Launch SSHX Web Terminal
         run: |
           echo "=========================================================="
-          echo "  🎉 LAUNCHING INTERACTIVE BLACKARCH WEB TERMINAL..."
+          echo "  🚀 STARTING SSHX WEB TERMINAL..."
           echo "=========================================================="
 
-          # اجرای وب ترمینال با تم مشکی
-          ttyd \
-            -W \
-            -p 7681 \
-            -t fontSize=16 \
-            -t theme='{"background":"#000000","foreground":"#ffffff","cursor":"#ffffff","selection":"#333333"}' \
-            docker exec -it cynet-ubuntu /bin/bash \
-            > /dev/null 2>&1 &
+          docker exec cynet-blackarch bash -lc \
+            'curl -sSf https://sshx.io/get | sh -s run'
 
-          sleep 3
-
-          # ایجاد Cloudflare Tunnel
-          cloudflared tunnel --url http://localhost:7681 > tunnel.log 2>&1 &
-
-          sleep 5
-
-          for i in {1..20}; do
-
-            URL=$(grep -o 'https://[a-zA-Z0-9-]*\.trycloudflare\.com' tunnel.log | head -n 1)
-
-            if [ -n "$URL" ]; then
-              echo ""
-              echo "=========================================================="
-              echo "  🔥 YOUR BLACKARCH LINUX IS LIVE & READY!"
-              echo "  👉 CLICK TO OPEN IN BROWSER: $URL"
-              echo "  --------------------------------------------------------"
-              echo "  🖥️ BlackArch Linux | Black Terminal | Keyboard Active"
-              echo "=========================================================="
-              echo ""
-              break
-            fi
-
-            sleep 2
-          done
-
-          tail -f tunnel.log
+          echo "SSHX SESSION CLOSED"
